@@ -18,6 +18,7 @@ import {
   dayTotals,
   localDate,
   runAdaptive,
+  waterTotalMl,
   type AdaptiveOutcome,
   type CurrentGoal,
   type DayTotals,
@@ -49,6 +50,7 @@ export default function Home() {
   const [goal, setGoal] = useState<CurrentGoal | null>(null)
   const [totals, setTotals] = useState<DayTotals | null>(null)
   const [adaptive, setAdaptive] = useState<AdaptiveOutcome | null>(null)
+  const [waterMl, setWaterMl] = useState(0)
   const [offset, setOffset] = useState(0)
   const [page, setPage] = useState(0)
 
@@ -61,11 +63,13 @@ export default function Home() {
         // The adaptive loop runs BEFORE reading the goal, so a target it just
         // changed is the one rendered. Its own gates decide whether it may act.
         const outcome = await runAdaptive(Date.now())
-        const [g, t] = await Promise.all([currentGoal(), dayTotals(localDate(selected))])
+        const day = localDate(selected)
+        const [g, t, w] = await Promise.all([currentGoal(), dayTotals(day), waterTotalMl(day)])
         if (!alive) return
         setAdaptive(outcome)
         setGoal(g)
         setTotals(t)
+        setWaterMl(w)
       })()
       return () => {
         alive = false
@@ -85,6 +89,7 @@ export default function Home() {
   const over = remaining < 0
   const pct = goal.targetKcal > 0 ? totals.kcal / goal.targetKcal : 0
   const empty = totals.mealCount === 0 && totals.pendingCount === 0
+  const waterOz = waterMl / 29.5735
   return (
     <ScrollView
       style={{ backgroundColor: theme.bg }}
@@ -204,10 +209,15 @@ export default function Home() {
                 <Icon name="water" size={22} color={theme.protein} />
                 <View>
                   <Text style={[type.caption, { color: theme.textMuted }]}>Water</Text>
-                  <Text style={[type.bodyStrong, { color: theme.text }]}>0 fl oz</Text>
+                  <Text style={[type.bodyStrong, { color: theme.text }]}>
+                    {waterOz.toLocaleString(undefined, { maximumFractionDigits: waterOz < 10 ? 1 : 0 })} fl oz
+                  </Text>
                 </View>
               </View>
-              <Pressable style={[styles.ghost, { borderColor: theme.border }]}>
+              <Pressable
+                onPress={() => router.push('/log-water' as never)}
+                style={[styles.ghost, { borderColor: theme.border }]}
+              >
                 <Text style={[type.label, { color: theme.text }]}>Log Water</Text>
               </Pressable>
             </View>

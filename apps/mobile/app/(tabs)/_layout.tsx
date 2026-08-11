@@ -34,6 +34,7 @@ interface Action {
 
 const ACTIONS: Action[] = [
   { label: 'Log exercise', icon: 'dumbbell', route: '/log-exercise' },
+  { label: 'Log water', icon: 'water', route: '/log-water' },
   { label: 'Saved foods', icon: 'bookmark', route: '/saved-foods' },
   { label: 'Food Database', icon: 'search', route: '/food-search' },
   { label: 'Scan food', icon: 'scan', route: '/camera' },
