@@ -354,6 +354,48 @@ export async function weightHistory(): Promise<WeightPoint[]> {
 }
 
 // ---------------------------------------------------------------------------
+// Water
+// ---------------------------------------------------------------------------
+
+/**
+ * Every glass is its own row, appended — never a running total overwritten in
+ * place. That is what lets "undo last" remove exactly one pour, and what keeps a
+ * historical day's water honest if someone scrolls back to it. We store
+ * millilitres (the SI base) and convert to fl oz only at the display edge, so the
+ * unit the UI happens to show can change without a migration.
+ */
+export async function logWater(ml: number, now: number): Promise<void> {
+  const h = await db()
+  await h.run('INSERT INTO water_entries (local_date, ml, logged_at) VALUES (?,?,?)', [
+    localDate(now),
+    ml,
+    now,
+  ])
+}
+
+/** Total millilitres logged on a given local date. */
+export async function waterTotalMl(date: string): Promise<number> {
+  const h = await db()
+  const row = await h.get<{ ml: number | null }>(
+    'SELECT SUM(ml) AS ml FROM water_entries WHERE local_date = ?',
+    [date],
+  )
+  return row?.ml ?? 0
+}
+
+/** Remove the most recent pour on a date. Returns whether a row was deleted. */
+export async function undoLastWater(date: string): Promise<boolean> {
+  const h = await db()
+  const row = await h.get<{ id: number }>(
+    'SELECT id FROM water_entries WHERE local_date = ? ORDER BY logged_at DESC, id DESC LIMIT 1',
+    [date],
+  )
+  if (!row) return false
+  await h.run('DELETE FROM water_entries WHERE id = ?', [row.id])
+  return true
+}
+
+// ---------------------------------------------------------------------------
 // The adaptive loop
 // ---------------------------------------------------------------------------
 
