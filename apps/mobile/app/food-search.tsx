@@ -95,8 +95,10 @@ export default function FoodSearch() {
     try {
       await selectFood(db, candidate, Date.now())
       router.back()
-    } catch {
-      setError('Could not log that food — try again.')
+    } catch (e) {
+      // Surface the real reason — a swallowed generic message here is exactly
+      // what made the last round of "it just doesn't work" impossible to debug.
+      setError(`Could not log that food: ${e instanceof Error ? e.message : String(e)}`)
       setSelectingId(null)
     }
   }
@@ -112,7 +114,12 @@ export default function FoodSearch() {
   return (
     <ScrollView
       style={{ backgroundColor: theme.bg }}
-      keyboardShouldPersistTaps="handled"
+      // "always", not "handled": on react-native-web the ScrollView's
+      // dismiss-on-tap handler swallows the FIRST click on a child while the
+      // search input still holds focus — which is every tap on a result right
+      // after typing. "always" never intercepts, so the row's onPress fires on
+      // the first tap. Harmless on native (the screen dismisses on select anyway).
+      keyboardShouldPersistTaps="always"
       contentContainerStyle={{ padding: space.lg, paddingTop: insets.top + space.lg, paddingBottom: 160 }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
