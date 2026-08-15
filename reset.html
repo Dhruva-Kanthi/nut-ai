@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Reset Nut AI</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #0B0B0F; color: #EFEFF3;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+  }
+  .card {
+    width: 100%; max-width: 460px;
+    background: #16161C; border: 1px solid #22222B; border-radius: 20px;
+    padding: 28px;
+  }
+  h1 { font-size: 24px; letter-spacing: -0.6px; margin: 0 0 4px; }
+  p.sub { color: #8A8A99; font-size: 15px; line-height: 1.5; margin: 0 0 22px; }
+  ul { list-style: none; padding: 0; margin: 0 0 22px; }
+  li {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 0; border-bottom: 1px solid #22222B;
+    font-size: 15px;
+  }
+  li:last-child { border-bottom: 0; }
+  .dot { width: 20px; text-align: center; font-size: 16px; flex: none; }
+  .name { flex: 1; }
+  .state { color: #8A8A99; font-size: 13px; }
+  .ok .dot { color: #4FBE8C; }
+  .fail .dot { color: #F0655B; }
+  .fail .state { color: #F0655B; }
+  .done {
+    background: #3E7BFA1a; border: 1px solid #3E7BFA55; color: #6E9BFF;
+    border-radius: 12px; padding: 14px 16px; font-size: 14px; line-height: 1.5;
+    margin-bottom: 18px; display: none;
+  }
+  .done.show { display: block; }
+  a.btn, button.btn {
+    display: block; width: 100%; text-align: center;
+    background: #EFEFF3; color: #0B0B0F; text-decoration: none;
+    font-size: 17px; font-weight: 600; border: 0; border-radius: 999px;
+    padding: 16px; cursor: pointer; margin-top: 10px;
+    font-family: inherit;
+  }
+  button.ghost { background: transparent; color: #EFEFF3; border: 1px solid #22222B; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Reset Nut AI</h1>
+    <p class="sub">Wipes this device's cached app and all local data for Nut AI, so the next launch is a clean install. Other sites are untouched.</p>
+
+    <ul id="steps">
+      <li id="s-sw"><span class="dot">…</span><span class="name">Service worker</span><span class="state">waiting</span></li>
+      <li id="s-cache"><span class="dot">…</span><span class="name">Cached app files</span><span class="state">waiting</span></li>
+      <li id="s-idb"><span class="dot">…</span><span class="name">Logged data (IndexedDB)</span><span class="state">waiting</span></li>
+      <li id="s-ls"><span class="dot">…</span><span class="name">Onboarding flag</span><span class="state">waiting</span></li>
+    </ul>
+
+    <div class="done" id="done">
+      Done. Now <strong>remove Nut AI from your home screen</strong>, then re-add it from the app page — you'll get the latest version with a fresh, empty log.
+    </div>
+
+    <a class="btn" id="openApp" href="./">Open Nut AI fresh</a>
+    <button class="btn ghost" id="again" type="button">Run reset again</button>
+  </div>
+
+<script>
+(function () {
+  var SCOPE_HINT = '/nut-ai/';
+  var IDB_NAME = 'nutai';
+  var LS_KEY = 'onboarding.completed.v1';
+
+  function set(id, ok, msg) {
+    var li = document.getElementById(id);
+    li.className = ok ? 'ok' : 'fail';
+    li.querySelector('.dot').textContent = ok ? '✓' : '✕';
+    li.querySelector('.state').textContent = msg;
+  }
+
+  async function clearServiceWorkers() {
+    if (!('serviceWorker' in navigator)) return set('s-sw', true, 'not supported');
+    try {
+      var regs = await navigator.serviceWorker.getRegistrations();
+      var removed = 0;
+      for (var i = 0; i < regs.length; i++) {
+        var scope = regs[i].scope || '';
+        if (scope.indexOf(SCOPE_HINT) !== -1 || regs.length === 1) {
+          await regs[i].unregister();
+          removed++;
+        }
+      }
+      set('s-sw', true, removed ? ('unregistered ' + removed) : 'none found');
+    } catch (e) { set('s-sw', false, String(e && e.message || e)); }
+  }
+
+  async function clearCaches() {
+    if (!('caches' in window)) return set('s-cache', true, 'not supported');
+    try {
+      var keys = await caches.keys();
+      var removed = 0;
+      for (var i = 0; i < keys.length; i++) {
+        if (keys[i].toLowerCase().indexOf('nutai') !== -1) {
+          await caches.delete(keys[i]); removed++;
+        }
+      }
+      set('s-cache', true, removed ? ('deleted ' + removed) : 'none found');
+    } catch (e) { set('s-cache', false, String(e && e.message || e)); }
+  }
+
+  function clearIndexedDb() {
+    return new Promise(function (resolve) {
+      if (!('indexedDB' in window)) { set('s-idb', true, 'not supported'); return resolve(); }
+      try {
+        var req = indexedDB.deleteDatabase(IDB_NAME);
+        req.onsuccess = function () { set('s-idb', true, 'cleared'); resolve(); };
+        req.onerror = function () { set('s-idb', false, 'delete failed'); resolve(); };
+        req.onblocked = function () { set('s-idb', true, 'cleared (close other tabs)'); resolve(); };
+      } catch (e) { set('s-idb', false, String(e && e.message || e)); resolve(); }
+    });
+  }
+
+  function clearLocalStorage() {
+    try {
+      localStorage.removeItem(LS_KEY);
+      // Also drop anything else this origin stored under a nutai-ish key.
+      var extra = 0;
+      for (var i = localStorage.length - 1; i >= 0; i--) {
+        var k = localStorage.key(i);
+        if (k && k.toLowerCase().indexOf('nutai') !== -1) { localStorage.removeItem(k); extra++; }
+      }
+      set('s-ls', true, extra ? ('cleared +' + extra) : 'cleared');
+    } catch (e) { set('s-ls', false, String(e && e.message || e)); }
+  }
+
+  async function run() {
+    document.getElementById('done').classList.remove('show');
+    ['s-sw', 's-cache', 's-idb', 's-ls'].forEach(function (id) {
+      var li = document.getElementById(id); li.className = '';
+      li.querySelector('.dot').textContent = '…';
+      li.querySelector('.state').textContent = 'working…';
+    });
+    await clearServiceWorkers();
+    await clearCaches();
+    await clearIndexedDb();
+    clearLocalStorage();
+    document.getElementById('done').classList.add('show');
+  }
+
+  document.getElementById('again').addEventListener('click', run);
+  run();
+})();
+</script>
+</body>
+</html>
