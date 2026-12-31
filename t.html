@@ -1,6 +1,0 @@
-<!doctype html><meta name=viewport content="width=device-width"><style>button,a{display:block;font:22px sans-serif;padding:18px;margin:14px;border:1px solid;width:80%}</style><h2>Shortcut test</h2>
-<button id=s>1 share file</button><a id=d download="Nut AI Health.shortcut">2 download</a><button id=i>3 import link</button><a href="shortcuts://run-shortcut?name=Nut%20AI%20Health">4 run</a><p id=o>loading</p>
-<script>const U='https://dhruva-kanthi.github.io/nut-ai/Nut%20AI%20Health.shortcut';let f
-fetch(U).then(r=>r.blob()).then(b=>{f=new File([b],'Nut AI Health.shortcut',{type:'application/octet-stream'});o.textContent='ready canShare '+(navigator.canShare&&navigator.canShare({files:[f]}));d.href=URL.createObjectURL(f)})
-s.onclick=()=>navigator.share({files:[f]}).then(()=>o.textContent='shared',e=>o.textContent=e)
-i.onclick=()=>location.href='shortcuts://import-shortcut?name=Nut%20AI%20Health&url='+encodeURIComponent(U)</script>
